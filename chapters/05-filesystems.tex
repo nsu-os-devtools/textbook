@@ -1,0 +1,791 @@
+% Глава: 05-filesystems
+\chapter{Файловая система}
+\label{ch:05-filesystems}
+
+\section{Дерево каталогов}
+
+\textbf{Файловая система} определяет, как хранятся и организуются
+файлы и каталоги. В Linux доступные файловые системы образуют единое
+дерево с \textbf{корневым каталогом} \fpath{/}. В Windows для разных
+дисков обычно используются отдельные корни (например, диски C: и D:),
+а в Linux все доступные файловые системы входят в общее дерево.
+Каталог содержит имена файлов и других каталогов.
+Каталог внутри другого каталога называют \textbf{вложенным},
+а содержащий его каталог --- \textbf{родительским}.
+
+На рисунке~\ref{fig:fs-tree} показана часть дерева. Каталог
+\fpath{student17} находится внутри \fpath{home}, поэтому путь к нему
+записывается как \fpath{/home/student17}.
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[font=\small]
+  \node[box] (root) at (0,0) {/};
+  \node[box] (home) at (-4,-1.2) {home};
+  \node[box] (usr) at (0,-1.2) {usr};
+  \node[box] (var) at (4,-1.2) {var};
+  \node[box] (student) at (-4,-2.4) {student17};
+  \node[box] (bin) at (0,-2.4) {bin};
+  \node[box] (log) at (4,-2.4) {log};
+  \draw (root) -- (home);
+  \draw (root) -- (usr);
+  \draw (root) -- (var);
+  \draw (home) -- (student);
+  \draw (usr) -- (bin);
+  \draw (var) -- (log);
+\end{tikzpicture}
+\caption{Фрагмент дерева каталогов Linux.}
+\label{fig:fs-tree}
+\end{figure}
+
+Для хранения собственных файлов у пользователя есть домашний каталог.
+Его путь хранится в переменной \cmd{HOME}, с которой мы познакомились
+в главе~\ref{ch:03-shell}. В учебной ВМ это обычно
+\fpath{/home/имя-пользователя}.
+
+\section{Пути и навигация}
+
+Чтобы обратиться к файлу или каталогу, нужно указать его расположение
+в дереве --- \textbf{путь}. Имена каталогов в пути разделяют знаком \cmd{/}.
+\textbf{Абсолютный путь} начинается с корня, например
+\fpath{/home/student17/work}. \textbf{Относительный путь} отсчитывается
+от текущего каталога: если мы находимся в \fpath{/home/student17},
+тот же каталог можно указать как \fpath{work}.
+
+В путях часто встречаются следующие обозначения:
+\begin{center}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.18\linewidth}
+                    >{\raggedright\arraybackslash}p{0.74\linewidth}@{}}
+\toprule
+\textbf{Знак} & \textbf{Значение} \\
+\midrule
+\cmd{/} & Корневой каталог (в начале пути). \\
+\cmd{.} & Текущий каталог. \\
+\cmd{..} & Родительский каталог, на один уровень выше. \\
+\cmd{~} & Домашний каталог пользователя (в начале пути). \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+При работе в терминале удобно менять текущий каталог, чтобы не вводить
+полные пути. Команда \cmd{pwd} показывает текущий каталог, а \cmd{cd}
+меняет его. В следующих примерах приглашение командного интерпретатора
+показывает, где мы находимся: \cmd{~} после двоеточия обозначает домашний
+каталог. Вводите только команду после знака \cmd{$}. Вывод приведён для
+англоязычной системы; порядок имён, даты, номера inode и размеры
+каталогов могут отличаться на вашей ВМ.
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~$ pwd
+/home/student17
+student17@ubuntu:~$ cd /
+student17@ubuntu:/$ cd /usr
+student17@ubuntu:/usr$ cd bin
+student17@ubuntu:/usr/bin$ pwd
+/usr/bin
+student17@ubuntu:/usr/bin$ cd ..
+student17@ubuntu:/usr$ pwd
+/usr
+student17@ubuntu:/usr$ cd -
+/usr/bin
+student17@ubuntu:/usr/bin$ cd ~
+student17@ubuntu:~$ pwd
+/home/student17
+\end{minted}
+Сначала мы перешли по абсолютному пути \fpath{/usr}, затем по
+относительному пути \fpath{bin}. Команда \cmd{cd -} возвращает в каталог,
+в котором мы находились перед последним переходом, а \cmd{cd ~}
+или просто \cmd{cd} --- в домашний каталог.
+
+При вводе длинных путей удобно пользоваться автодополнением.
+Наберите \cmd{cd /us} и нажмите \cmd{Tab}: Bash обычно дополнит путь
+до \fpath{/usr/}. Если вариантов несколько, повторное нажатие \cmd{Tab}
+покажет список совпадений.
+
+\section{Основные системные каталоги}
+
+Когда нужно найти настройки программы, её исполняемый файл или журнал
+ошибок, не приходится искать по всему диску: системные каталоги Linux
+имеют общепринятое назначение. В таблице приведены каталоги, с которыми
+мы будем встречаться при работе с системой.
+\begin{center}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.21\linewidth}
+                    >{\raggedright\arraybackslash}p{0.71\linewidth}@{}}
+\toprule
+\textbf{Каталог} & \textbf{Назначение} \\
+\midrule
+\fpath{/home} & Домашние каталоги пользователей. \\
+\midrule[0.3pt]
+\fpath{/root} & Домашний каталог суперпользователя \cmd{root}, не корневой каталог \fpath{/}. \\
+\midrule[0.3pt]
+\fpath{/etc} & Файлы настроек системы и программ. \\
+\midrule[0.3pt]
+\fpath{/usr} & Установленные программы и необходимые им файлы. \\
+\midrule[0.3pt]
+\fpath{/usr/bin} & Исполняемые файлы многих программ. Этот каталог
+обычно входит в \cmd{PATH}. \\
+\midrule[0.3pt]
+\fpath{/var} & Данные, изменяемые во время работы программ. \\
+\midrule[0.3pt]
+\fpath{/var/log} & Журналы событий системы и программ. \\
+\midrule[0.3pt]
+\fpath{/tmp} & Временные файлы; могут удаляться автоматически, поэтому здесь не стоит хранить учебные работы. \\
+\midrule[0.3pt]
+\fpath{/dev} & Специальные файлы для обращения к устройствам. \\
+\midrule[0.3pt]
+\fpath{/mnt} & Место для временного подключения файловых систем. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+В главе~\ref{ch:03-shell} мы уже встречали \fpath{/usr/bin} в переменной
+\cmd{PATH}. Например, выясним, откуда запускается знакомая команда,
+и проверим, что файл существует:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~$ type whoami
+whoami is /usr/bin/whoami
+student17@ubuntu:~$ ls /usr/bin/whoami
+/usr/bin/whoami
+\end{minted}
+Для упражнений будем использовать собственный каталог в домашнем каталоге.
+
+\section{Создание и просмотр файлов}
+
+Подготовим учебный каталог с рабочими файлами, архивом и резервными
+копиями. Команда \cmd{mkdir} создаёт каталог, а \cmd{touch} --- пустой
+файл, если его ещё нет:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~$ mkdir fs-practice
+student17@ubuntu:~$ cd fs-practice
+student17@ubuntu:~/fs-practice$ mkdir work
+student17@ubuntu:~/fs-practice$ touch work/notes.txt
+student17@ubuntu:~/fs-practice$ ls work
+notes.txt
+\end{minted}
+Добавим строку в файл с помощью знакомого оператора \cmd{>>}.
+Команда \cmd{cat} выводит содержимое файла:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ echo "First lesson" >> work/notes.txt
+student17@ubuntu:~/fs-practice$ cat work/notes.txt
+First lesson
+\end{minted}
+Большой текстовый файл удобнее просматривать командой \cmd{less},
+с которой мы познакомились при работе с \cmd{man}.
+
+Создадим остальные каталоги и файлы. Флаг \cmd{-p} у \cmd{mkdir}
+создаёт недостающие промежуточные каталоги и позволяет указать уже
+существующий каталог:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ mkdir -p work/drafts work/reports
+student17@ubuntu:~/fs-practice$ touch work/drafts/plan.txt work/Notes.TXT
+student17@ubuntu:~/fs-practice$ mkdir backup archive empty
+student17@ubuntu:~/fs-practice$ ls
+archive  backup  empty  work
+student17@ubuntu:~/fs-practice$ ls work
+Notes.TXT  drafts  notes.txt  reports
+\end{minted}
+В Linux регистр букв в именах обычно имеет значение:
+\fpath{notes.txt} и \fpath{Notes.TXT} --- разные файлы.
+Имена с пробелами заключают в кавычки, например \cmd{touch "my notes.txt"}.
+
+\section{Просмотр содержимого каталога}
+
+Мы уже использовали \cmd{ls}, чтобы проверить, какие файлы созданы.
+Без аргументов команда показывает содержимое текущего каталога;
+можно также указать путь к другому каталогу.
+
+В Linux имена, начинающиеся с точки, называют \textbf{скрытыми}:
+например, файл настроек \fpath{.bashrc} из главы~\ref{ch:03-shell}.
+Создадим скрытый файл и сравним обычный вывод \cmd{ls} с выводом
+при использовании флага \cmd{-a}:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ cd work
+student17@ubuntu:~/fs-practice/work$ touch .remark
+student17@ubuntu:~/fs-practice/work$ ls
+Notes.TXT  drafts  notes.txt  reports
+student17@ubuntu:~/fs-practice/work$ ls -a
+.  ..  .remark  Notes.TXT  drafts  notes.txt  reports
+student17@ubuntu:~/fs-practice/work$ cd ..
+\end{minted}
+Флаг \cmd{-a} показывает скрытые имена, а также текущий (\cmd{.})
+и родительский (\cmd{..}) каталоги.
+Скрытие файла не ограничивает доступ к нему.
+
+Если нужны сведения о размере, владельце или времени изменения файлов,
+используем флаг \cmd{-l}:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ ls -l work
+total 12
+-rw-rw-r-- 1 student17 student17    0 Dec  1 02:44 Notes.TXT
+drwxrwxr-x 2 student17 student17 4096 Dec  1 02:44 drafts
+-rw-rw-r-- 1 student17 student17   13 Dec  1 02:44 notes.txt
+drwxrwxr-x 2 student17 student17 4096 Dec  1 02:44 reports
+\end{minted}
+Первый символ обозначает тип файла (\cmd{-} --- обычный файл,
+\cmd{d} --- каталог), следующие девять --- права доступа. Затем идут число
+жёстких ссылок, владелец, группа, размер в байтах, время изменения
+и имя файла. Права доступа рассмотрены в главе~\ref{ch:06-permissions}.
+Размер \fpath{notes.txt} равен 13 байтам: 12 символов текста и перевод строки.
+
+Флаг \cmd{-h} выводит размеры в удобных единицах (K, M и т.~д.,
+с основанием 1024). Флаг \cmd{-d} позволяет получить сведения о самом
+каталоге, а не о его содержимом. Сравните:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ ls -lh work
+total 12K
+-rw-rw-r-- 1 student17 student17    0 Dec  1 02:44 Notes.TXT
+drwxrwxr-x 2 student17 student17 4.0K Dec  1 02:44 drafts
+-rw-rw-r-- 1 student17 student17   13 Dec  1 02:44 notes.txt
+drwxrwxr-x 2 student17 student17 4.0K Dec  1 02:44 reports
+student17@ubuntu:~/fs-practice$ ls -ld work
+drwxrwxr-x 4 student17 student17 4096 Dec  1 02:44 work
+\end{minted}
+Чтобы увидеть не только файлы в указанном каталоге, но и содержимое
+вложенных каталогов, используйте флаг \cmd{-R}. Такой обход называют
+\textbf{рекурсивным}:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ ls -R work
+work:
+Notes.TXT  drafts  notes.txt  reports
+
+work/drafts:
+plan.txt
+
+work/reports:
+\end{minted}
+
+\section{Копирование, перемещение и удаление}
+
+При работе над проектом бывает нужно сохранить резервную копию файла
+или перенести старую версию в архив. Команда \cmd{cp} копирует файл:
+первый аргумент задаёт исходный путь, второй --- место назначения.
+Скопируем файл в каталог \fpath{backup}, а затем создадим ещё одну
+копию под другим именем:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ cp work/notes.txt backup/
+student17@ubuntu:~/fs-practice$ cp work/notes.txt backup/notes-copy.txt
+student17@ubuntu:~/fs-practice$ ls backup
+notes-copy.txt  notes.txt
+\end{minted}
+Если файл назначения уже существует, \cmd{cp} может перезаписать его.
+Флаг \cmd{-i} запрашивает подтверждение (ответ \cmd{n} отменяет замену):
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ cp -i work/notes.txt backup/notes.txt
+cp: overwrite 'backup/notes.txt'? n
+\end{minted}
+Для копирования каталога вместе с содержимым используется флаг
+\cmd{-r}, а флаг \cmd{-v} выводит выполняемые операции:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ cp -rv work work-copy
+'work' -> 'work-copy'
+'work/notes.txt' -> 'work-copy/notes.txt'
+'work/drafts' -> 'work-copy/drafts'
+'work/drafts/plan.txt' -> 'work-copy/drafts/plan.txt'
+'work/reports' -> 'work-copy/reports'
+'work/Notes.TXT' -> 'work-copy/Notes.TXT'
+'work/.remark' -> 'work-copy/.remark'
+student17@ubuntu:~/fs-practice$ ls -a work-copy
+.  ..  .remark  Notes.TXT  drafts  notes.txt  reports
+\end{minted}
+Если каталог назначения не существует, \cmd{cp -r} создаёт копию
+под указанным именем. Если он уже существует, исходный каталог
+копируется внутрь него.
+
+Команда \cmd{mv} перемещает и переименовывает файлы и каталоги.
+Переименуем резервную копию, а затем перенесём её в архив:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ mv backup/notes-copy.txt backup/old-notes.txt
+student17@ubuntu:~/fs-practice$ ls backup
+notes.txt  old-notes.txt
+student17@ubuntu:~/fs-practice$ mv backup/old-notes.txt archive/
+student17@ubuntu:~/fs-practice$ ls archive
+old-notes.txt
+student17@ubuntu:~/fs-practice$ ls backup
+notes.txt
+\end{minted}
+Как и \cmd{cp}, команда \cmd{mv} поддерживает флаг \cmd{-i}.
+
+Команда \cmd{rm} удаляет файлы без перемещения в корзину.
+Удалим одну из копий с подтверждением, а другую --- без него:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ rm -i archive/old-notes.txt
+rm: remove regular file 'archive/old-notes.txt'? y
+student17@ubuntu:~/fs-practice$ rm backup/notes.txt
+student17@ubuntu:~/fs-practice$ ls archive
+student17@ubuntu:~/fs-practice$ ls backup
+\end{minted}
+Команда \cmd{rmdir} удаляет только пустые каталоги. Если каталог
+не пуст, команда завершится с ошибкой \emph{Directory not empty}:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ rmdir work
+rmdir: failed to remove 'work': Directory not empty
+student17@ubuntu:~/fs-practice$ rmdir empty
+student17@ubuntu:~/fs-practice$ ls
+archive  backup  work  work-copy
+\end{minted}
+Для удаления каталога вместе со всем содержимым используется
+\cmd{rm -r}. Перед рекурсивным удалением проверяйте путь.
+Копию \fpath{work-copy} пока оставим для следующего упражнения.
+
+\section{Поиск файлов и каталогов}
+
+Когда файлов становится много, искать нужное имя в выводе \cmd{ls}
+неудобно. Если известна часть имени, можно использовать шаблон.
+Звёздочка \cmd{*} соответствует произвольной последовательности
+символов. Например, выведем файлы с расширением \cmd{.txt} из каталога
+\fpath{work}:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ ls work/*.txt
+work/notes.txt
+\end{minted}
+Интерпретатор подставляет вместо шаблона подходящие пути перед запуском
+\cmd{ls}. Однако в результате нет файла \fpath{work/drafts/plan.txt}:
+шаблон не выполняет поиск во вложенных каталогах.
+
+Для поиска во всём дереве каталогов используется команда \cmd{find}.
+После начального пути указываются условия поиска:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ find work -type f -name '*.txt'
+work/drafts/plan.txt
+work/notes.txt
+\end{minted}
+Флаг \cmd{-type f} выбирает обычные файлы, \cmd{-name} задаёт шаблон
+имени. Здесь кавычки нужны, чтобы шаблон обработала сама команда
+\cmd{find}, а не интерпретатор.
+Для поиска без учёта регистра используется \cmd{-iname}, а для поиска
+каталогов --- \cmd{-type d}:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ find work -type f -iname '*.txt'
+work/Notes.TXT
+work/drafts/plan.txt
+work/notes.txt
+student17@ubuntu:~/fs-practice$ find work -type d
+work
+work/reports
+work/drafts
+\end{minted}
+Найдём все файлы с именем \fpath{notes.txt} в учебном каталоге.
+После этого удалим копию \fpath{work-copy}:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ find . -type f -name notes.txt
+./work/notes.txt
+./work-copy/notes.txt
+student17@ubuntu:~/fs-practice$ ls -Ra work-copy
+work-copy:
+.  ..  .remark  Notes.TXT  drafts  notes.txt  reports
+
+work-copy/drafts:
+.  ..  plan.txt
+
+work-copy/reports:
+.  ..
+student17@ubuntu:~/fs-practice$ rm -r work-copy
+student17@ubuntu:~/fs-practice$ ls
+archive  backup  work
+\end{minted}
+Для быстрого поиска по всей системе существует также команда
+\cmd{locate}, если она установлена. Например, \cmd{locate passwd}
+ищет пути, содержащие \cmd{passwd}, по заранее составленному списку.
+Недавно созданные файлы могут отсутствовать в результатах.
+
+\section{Тип файла и метаданные}
+
+Мы создавали текстовые файлы и давали им расширение \cmd{.txt}.
+Обычный файл --- именованная последовательность байтов. Расширение --- часть имени, которая помогает человеку и
+программам понять предполагаемый формат данных. Переименование файла
+не меняет его содержимое и не превращает текст, например, в изображение.
+
+Если расширение отсутствует или не соответствует содержимому,
+определить формат данных помогает команда \cmd{file}. Создадим копию
+текстового файла с расширением \cmd{.jpg} и проверим её:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ cp work/notes.txt work/notes.jpg
+student17@ubuntu:~/fs-practice$ file work/notes.txt work/Notes.TXT work/notes.jpg
+work/notes.txt: ASCII text
+work/Notes.TXT: empty
+work/notes.jpg: ASCII text
+student17@ubuntu:~/fs-practice$ rm work/notes.jpg
+student17@ubuntu:~/fs-practice$ ls work
+Notes.TXT  drafts  notes.txt  reports
+\end{minted}
+Кроме содержимого, у файла есть \textbf{метаданные}: размер, владелец,
+права доступа, отметки времени и другие сведения. Например, чтобы
+узнать, когда файл был изменён, можно воспользоваться командой \cmd{stat}:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ stat work/notes.txt
+  File: work/notes.txt
+  Size: 13              Blocks: 8          IO Block: 4096   regular file
+Device: 0,27    Inode: 1835222     Links: 1
+Access: (0664/-rw-rw-r--)  Uid: ( 1000/     student17)   Gid: ( 1000/     student17)
+Access: 2026-12-01 02:44:40.898016734 +0000
+Modify: 2026-12-01 02:44:40.894016630 +0000
+Change: 2026-12-01 02:44:40.894016630 +0000
+ Birth: 2026-12-01 02:44:40.890016527 +0000
+\end{minted}
+\begin{center}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.21\linewidth}
+                    >{\raggedright\arraybackslash}p{0.71\linewidth}@{}}
+\toprule
+\textbf{Поле} & \textbf{Значение} \\
+\midrule
+\cmd{Size} & Размер в байтах. \\
+\midrule[0.3pt]
+\cmd{Inode} & Номер индексного дескриптора (см. следующий раздел). \\
+\midrule[0.3pt]
+\cmd{Access} & Права доступа (строка с правами) и время последнего
+доступа к данным (строка с датой). \\
+\midrule[0.3pt]
+\cmd{Modify} & Время изменения содержимого. \\
+\midrule[0.3pt]
+\cmd{Change} & Время изменения метаданных или содержимого, не время создания. \\
+\midrule[0.3pt]
+\cmd{Birth} & Время создания, если оно доступно. \\
+\bottomrule
+\end{tabular}
+\end{center}
+Команда \cmd{touch}, которую мы использовали для создания пустых
+файлов, обновляет отметки доступа и изменения уже существующего файла,
+не меняя его содержимое. Сравните поле \cmd{Modify} до и после её вызова:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ touch work/notes.txt
+student17@ubuntu:~/fs-practice$ stat work/notes.txt
+  File: work/notes.txt
+  Size: 13              Blocks: 8          IO Block: 4096   regular file
+Device: 0,27    Inode: 1835222     Links: 1
+Access: (0664/-rw-rw-r--)  Uid: ( 1000/     student17)   Gid: ( 1000/     student17)
+Access: 2026-12-01 02:44:41.006019541 +0000
+Modify: 2026-12-01 02:44:41.006019541 +0000
+Change: 2026-12-01 02:44:41.006019541 +0000
+ Birth: 2026-12-01 02:44:40.890016527 +0000
+\end{minted}
+
+\section{Ссылки на файлы}
+
+Иногда удобно обращаться к одному файлу из разных каталогов: например,
+иметь доступ к общему файлу настроек из нескольких проектов, не создавая
+отдельные копии. В Linux для этого используются жёсткие и символические
+ссылки. Чтобы понять разницу между ними, разберёмся, как имя связано
+с содержимым файла.
+
+\subsection{Жёсткие ссылки}
+
+В файловых системах Linux, например ext4, сведения о файле хранятся
+в \textbf{индексном дескрипторе} (inode). Он содержит тип файла,
+размер, права доступа, сведения о владельце и времени, а также
+информацию о расположении данных файла. Каждый inode имеет номер,
+уникальный в пределах своей файловой системы. Имя файла хранится
+отдельно, в каталоге: запись каталога связывает имя с номером inode.
+
+Посмотрим номер inode с помощью флага \cmd{-i} команды \cmd{ls}:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ ls -i work/notes.txt
+1835222 work/notes.txt
+\end{minted}
+Несколько записей в каталогах могут указывать на один inode.
+Каждая такая запись является \textbf{жёсткой ссылкой} на файл.
+Создадим ещё одно имя с помощью \cmd{ln}:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ ln work/notes.txt work/notes-link
+student17@ubuntu:~/fs-practice$ ls -i work/notes.txt work/notes-link
+1835222 work/notes-link  1835222 work/notes.txt
+\end{minted}
+Оба имени связаны с одним inode и одними и теми же данными.
+Добавим строку через новое имя и прочитаем файл через исходное:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ echo "Second lesson" >> work/notes-link
+student17@ubuntu:~/fs-practice$ cat work/notes.txt
+First lesson
+Second lesson
+\end{minted}
+В отличие от \cmd{cp}, команда \cmd{ln} не создаёт отдельной копии
+содержимого. В выводе \cmd{ls -l} число после прав доступа показывает
+количество жёстких ссылок. Удалим дополнительное имя и сравним:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ ls -l work/notes.txt work/notes-link
+-rw-rw-r-- 2 student17 student17 27 Dec  1 02:44 work/notes-link
+-rw-rw-r-- 2 student17 student17 27 Dec  1 02:44 work/notes.txt
+student17@ubuntu:~/fs-practice$ rm work/notes-link
+student17@ubuntu:~/fs-practice$ ls -l work/notes.txt
+-rw-rw-r-- 1 student17 student17 27 Dec  1 02:44 work/notes.txt
+\end{minted}
+Пока у файла есть хотя бы одна жёсткая ссылка, его данные доступны
+по оставшимся именам. Жёсткие ссылки можно создавать только в пределах
+одной файловой системы; обычным способом создать жёсткую ссылку
+на каталог нельзя.
+
+Разделение имени и данных объясняет и работу \cmd{mv}: внутри одной
+файловой системы обычно меняется лишь запись каталога, а inode
+и данные сохраняются. Между файловыми системами данные приходится копировать,
+а исходный файл удалять. Поэтому перемещение между дисками может
+занимать значительно больше времени.
+
+\subsection{Символические ссылки}
+
+Если нужно сослаться на каталог или файл в другой файловой системе,
+можно использовать \textbf{символическую ссылку}. Это отдельный файл
+со своим inode, который хранит путь к другому файлу или каталогу
+(цели ссылки). При обращении к содержимому через ссылку система
+переходит по сохранённому пути.
+
+Создадим учебную копию файла и ссылку на неё с помощью флага \cmd{-s}
+команды \cmd{ln}. Первый аргумент задаёт путь к цели, второй --- имя ссылки:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ cd work
+student17@ubuntu:~/fs-practice/work$ cp notes.txt link-target.txt
+student17@ubuntu:~/fs-practice/work$ ln -s link-target.txt notes-symlink
+student17@ubuntu:~/fs-practice/work$ cat notes-symlink
+First lesson
+Second lesson
+student17@ubuntu:~/fs-practice/work$ ls -l link-target.txt notes-symlink
+-rw-rw-r-- 1 student17 student17 27 Dec  1 02:44 link-target.txt
+lrwxrwxrwx 1 student17 student17 15 Dec  1 02:44 notes-symlink -> link-target.txt
+student17@ubuntu:~/fs-practice/work$ ls -i link-target.txt notes-symlink
+1835240 link-target.txt  1835241 notes-symlink
+\end{minted}
+В выводе \cmd{ls -l} символическую ссылку обозначает буква \cmd{l}
+в начале строки, а стрелка показывает сохранённый путь.
+Номера inode цели и ссылки различаются; число жёстких ссылок на цель
+не увеличилось.
+
+Относительный путь в символической ссылке отсчитывается от каталога,
+в котором находится сама ссылка, а не от текущего каталога интерпретатора.
+Например, к той же ссылке можно обратиться из родительского каталога:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice/work$ cd ..
+student17@ubuntu:~/fs-practice$ cat work/notes-symlink
+First lesson
+Second lesson
+\end{minted}
+Ссылка может хранить и абсолютный путь:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ ln -s "$HOME/fs-practice/work/link-target.txt" work/absolute-link
+student17@ubuntu:~/fs-practice$ ls -l work/absolute-link
+lrwxrwxrwx 1 student17 student17 48 Dec  1 02:44 work/absolute-link -> /home/student17/fs-practice/work/link-target.txt
+\end{minted}
+При переносе ссылки в другой каталог абсолютный путь не изменит
+назначения, а относительный может начать указывать на другое место.
+При переносе ссылки вместе с целью относительный путь сохраняет смысл,
+если их взаимное расположение не изменилось.
+
+В отличие от жёсткой ссылки, символическая хранит путь, а не связь
+с inode цели. Проверим, что произойдёт при переименовании цели:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ mv work/link-target.txt work/renamed.txt
+student17@ubuntu:~/fs-practice$ ls -l work/notes-symlink
+lrwxrwxrwx 1 student17 student17 15 Dec  1 02:44 work/notes-symlink -> link-target.txt
+student17@ubuntu:~/fs-practice$ cat work/notes-symlink
+cat: work/notes-symlink: No such file or directory
+\end{minted}
+Сохранённый путь больше не существует. Такую ссылку называют
+\textbf{оборванной}. Если по прежнему пути снова появится файл,
+ссылка начнёт вести к нему. Удаление самой ссылки не затрагивает цель:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ rm work/notes-symlink work/absolute-link
+student17@ubuntu:~/fs-practice$ ls work
+Notes.TXT  drafts  notes.txt  renamed.txt  reports
+\end{minted}
+
+\begin{center}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.26\linewidth}
+                    >{\raggedright\arraybackslash}p{0.33\linewidth}
+                    >{\raggedright\arraybackslash}p{0.33\linewidth}@{}}
+\toprule
+ & \textbf{Жёсткая ссылка} & \textbf{Символическая ссылка} \\
+\midrule
+Связь с файлом & Тот же inode & Путь к цели \\
+\midrule[0.3pt]
+Номер inode & Совпадает с inode файла & Собственный inode \\
+\midrule[0.3pt]
+Удаление другого имени или переименование цели & Файл остаётся доступен по ссылке & Ссылка оборвётся, если прежнего пути больше нет \\
+\midrule[0.3pt]
+Ссылка на каталог & Не допускается при обычной работе & Допускается \\
+\midrule[0.3pt]
+Другая файловая система & Нет & Да \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Дисковое пространство}
+
+При работе с большими файлами полезно знать, сколько места они
+занимают и сколько места ещё доступно. Размер содержимого и занятое
+место на диске могут различаться: для небольшого файла файловая система
+обычно выделяет целый блок, даже если текст занимает всего несколько
+байтов. Каталоги тоже занимают место. Команда \cmd{du} показывает занятое дисковое пространство.
+Сравним её вывод с размером файла из \cmd{ls -l}:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ ls -l work/notes.txt
+-rw-rw-r-- 1 student17 student17 27 Dec  1 02:44 work/notes.txt
+student17@ubuntu:~/fs-practice$ du -h work/notes.txt
+4.0K    work/notes.txt
+\end{minted}
+Флаг \cmd{-h} выводит размеры в удобных единицах. Чтобы узнать,
+сколько места занимает каталог со всем содержимым, используют
+флаг \cmd{-s}. Без него выводятся также размеры вложенных каталогов:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ du -sh work
+20K     work
+student17@ubuntu:~/fs-practice$ du -h work
+4.0K    work/reports
+4.0K    work/drafts
+20K     work
+\end{minted}
+Если нужно определить, какие каталоги занимают больше всего места,
+удобен флаг \cmd{-d} (глубина вывода). Например, сравним вывод для всего учебного каталога с ограничением
+глубины до одного уровня. Вложенные в \fpath{work} каталоги исчезнут
+из списка, но их размеры по-прежнему входят в итог:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ du -h .
+4.0K    ./work/reports
+4.0K    ./work/drafts
+20K     ./work
+4.0K    ./backup
+4.0K    ./archive
+32K     .
+student17@ubuntu:~/fs-practice$ du -h -d 1 .
+20K     ./work
+4.0K    ./backup
+4.0K    ./archive
+32K     .
+\end{minted}
+В предыдущей главе мы нашли с помощью \cmd{apropos} команду \cmd{df}.
+В отличие от \cmd{du}, она показывает не размеры каталогов, а ёмкость
+и свободное место в файловых системах. Пример для текущего каталога:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ df -h .
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda2        40G   12G   26G  32% /
+\end{minted}
+В выводе \cmd{Size} --- общая ёмкость, \cmd{Used} --- занятое место,
+\cmd{Avail} --- доступное место, \texttt{Use\%} --- процент использования.
+Числа и имена устройств на вашей ВМ будут отличаться. Вызов \cmd{df -h}
+без пути показывает сведения о подключённых файловых системах.
+
+\section{Монтирование файловых систем}
+
+В выводе \cmd{df} есть столбец \cmd{Mounted on}: он показывает,
+через какой каталог доступны данные файловой системы.
+До сих пор мы работали с одним деревом каталогов, но данные в нём
+могут находиться на разных накопителях: основном диске, USB-накопителе
+или другом устройстве.
+
+Диск может быть разделён на несколько \textbf{разделов}, каждый из
+которых занимает свою область диска. На разделе может находиться
+отдельная файловая система (например, ext4 или FAT32), которая
+определяет способ организации файлов на этом разделе.
+В Linux устройства представлены специальными файлами в \fpath{/dev}:
+например, \fpath{/dev/sda} может обозначать диск, а \fpath{/dev/sda2} ---
+его второй раздел.
+
+Чтобы обратиться к файлам на другом накопителе, его файловую систему
+подключают к общему дереву каталогов. Это называется
+\textbf{монтированием}, а каталог, через который становится доступен
+корень подключённой файловой системы, --- \textbf{точкой монтирования}.
+Например, если файловая система USB-накопителя подключена к
+\fpath{/mnt/usb}, файл \fpath{report.txt} в её корне будет доступен
+как \fpath{/mnt/usb/report.txt}.
+
+Монтирование не копирует файлы на основной диск: команды \cmd{ls},
+\cmd{cp} и другие работают с данными на подключённом накопителе.
+Если в точке монтирования уже были файлы, они временно скрываются
+до отключения файловой системы, поэтому для ручного подключения
+удобно использовать пустой каталог.
+
+Команда \cmd{findmnt} показывает дерево подключённых файловых систем. Флаг
+\cmd{-T} позволяет определить файловую систему, содержащую указанный путь.
+Пример для той же системы, что и в выводе \cmd{df}:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ findmnt -T .
+TARGET SOURCE    FSTYPE OPTIONS
+/      /dev/sda2 ext4   rw,relatime
+\end{minted}
+В выводе \cmd{TARGET} --- точка монтирования, \cmd{SOURCE} --- источник,
+\cmd{FSTYPE} --- тип файловой системы, \cmd{OPTIONS} --- параметры
+подключения. Параметр \cmd{rw} означает, что файловая система
+подключена для чтения и записи (при соблюдении прав доступа).
+Если домашние каталоги хранятся на отдельной файловой системе,
+точкой монтирования может оказаться \fpath{/home}, а не \fpath{/}.
+
+\subsection{Ручное монтирование}
+
+При подключении накопителя в графической среде монтирование часто
+происходит автоматически. Для ручного подключения в терминале используют
+\cmd{mount}, для отключения --- \cmd{umount}. Обычно для этого нужны права
+администратора; команда \cmd{sudo} рассмотрена в главе~\ref{ch:06-permissions}.
+
+Следующий пример демонстрационный: на учебной ВМ выполняйте его только
+с устройством и путём, указанными семинаристом. Предположим, что
+\fpath{/dev/sdb1} --- раздел USB-накопителя с готовой файловой системой.
+Посмотрим, какие накопители и разделы доступны, с помощью \cmd{lsblk}.
+Флаг \cmd{-o} задаёт столбцы, которые мы хотим увидеть:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ lsblk -o NAME,FSTYPE,SIZE,MOUNTPOINTS
+NAME   FSTYPE SIZE MOUNTPOINTS
+sda            42G
+├─sda1 vfat     1G /boot/efi
+└─sda2 ext4    41G /
+sdb            16G
+└─sdb1 vfat    16G
+\end{minted}
+В этом примере \fpath{/dev/sdb1} ещё не смонтирован (столбец
+\cmd{MOUNTPOINTS} пуст). Создадим пустую точку монтирования и подключим раздел
+в режиме только для чтения (\cmd{-o ro}):
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ sudo mkdir -p /mnt/usb
+student17@ubuntu:~/fs-practice$ ls /mnt/usb
+student17@ubuntu:~/fs-practice$ sudo mount -o ro /dev/sdb1 /mnt/usb
+student17@ubuntu:~/fs-practice$ ls /mnt/usb
+report.txt
+student17@ubuntu:~/fs-practice$ findmnt -T /mnt/usb
+TARGET   SOURCE    FSTYPE OPTIONS
+/mnt/usb /dev/sdb1 vfat   ro,relatime
+\end{minted}
+Первый аргумент \cmd{mount} после флагов указывает устройство, второй ---
+точку монтирования. Теперь файлы накопителя доступны через \fpath{/mnt/usb}.
+В режиме \cmd{ro} мы можем читать их, но не можем записывать на накопитель.
+Для подключения с возможностью записи используется \cmd{-o rw}.
+
+Перед извлечением накопителя нужно отключить файловую систему.
+После успешного выполнения \cmd{umount} содержимое накопителя перестанет
+быть доступным по этому пути, но сохранится на самом накопителе:
+\begin{minted}[bgcolor=gray!6,fontsize=\small,breaklines]{console}
+student17@ubuntu:~/fs-practice$ sudo umount /mnt/usb
+student17@ubuntu:~/fs-practice$ ls /mnt/usb
+student17@ubuntu:~/fs-practice$
+\end{minted}
+Если появляется сообщение \emph{target is busy}, закройте программы,
+работающие с файлами накопителя, и выйдите из его каталога. Затем
+повторите отключение. Ручное подключение действует до отключения
+файловой системы или завершения работы системы.
+
+\section{Задачи для самопроверки}
+
+Выполните задания в каталоге \fpath{~/fs-practice}.
+\begin{enumerate}
+  \item Находясь в \fpath{fs-practice}, перейдите в \fpath{work/drafts}
+    по относительному пути, затем вернитесь командой \cmd{cd -}.
+    Укажите абсолютный путь к \fpath{work/drafts}.
+  \item Создайте одним вызовом \cmd{mkdir} цепочку каталогов
+    \fpath{second/a/b}. Создайте в последнем каталоге файл
+    с именем \fpath{task notes.txt} и добавьте в него строку текста.
+  \item Получите рекурсивный список содержимого \fpath{second}
+    с подробными сведениями и размерами в удобных единицах.
+  \item Скопируйте каталог \fpath{second} в \fpath{second-copy}.
+    Переименуйте файл в копии и переместите его в \fpath{archive},
+    не изменяя исходный файл.
+  \item Найдите все обычные файлы с расширением \cmd{.txt}
+    в учебном каталоге без учёта регистра.
+  \item С помощью \cmd{file} и \cmd{stat} определите формат,
+    размер и время изменения файла \fpath{work/notes.txt}.
+  \item Создайте отдельный учебный файл и жёсткую ссылку на него.
+    Удалите исходное имя. Убедитесь, что содержимое доступно через ссылку.
+  \item Создайте символическую ссылку на каталог \fpath{work},
+    просмотрите его содержимое через ссылку, затем удалите только ссылку.
+  \item Определите, сколько места занимает \fpath{work} и сколько
+    свободного места осталось в содержащей его файловой системе.
+    С помощью флага \cmd{-d} получите размеры непосредственных подкаталогов \fpath{work}.
+  \item Определите точку монтирования файловой системы домашнего каталога.
+  \item Удалите \fpath{second-copy}, сохранив \fpath{second}.
+\end{enumerate}
+
+Когда учебные файлы больше не понадобятся, каталог
+\fpath{~/fs-practice} можно удалить. Перед рекурсивным удалением
+проверьте его содержимое.

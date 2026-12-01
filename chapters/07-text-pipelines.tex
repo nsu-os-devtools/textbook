@@ -1,165 +1,362 @@
 % Глава: 07-text-pipelines
-% Статус: наполнено (первый прогон).
-\chapter{Стандартные потоки, перенаправление, конвейеры}
+\chapter{Стандартные потоки, перенаправление и конвейеры}
 \label{ch:07-text-pipelines}
 
 \section{Стандартные потоки}
 
-Каждый запускаемый процесс по умолчанию получает три
-\textbf{стандартных потока}:
+У программ есть три стандартных канала для ввода и вывода. Канал ввода
+передаёт программе данные, которые она должна обработать. Канал вывода
+передаёт обычный результат, а отдельный канал сообщений предназначен
+для предупреждений и сообщений об ошибках. По умолчанию они связаны
+с текущим терминалом. Перенаправление позволяет связать их с файлами
+или друг с другом.
 
+В документации этим каналам соответствуют имена и номера:
 \begin{center}
-\begin{tabular}{clp{0.4\linewidth}}
+\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{0.38\linewidth}>{\raggedright\arraybackslash}p{0.43\linewidth}@{}}
 \toprule
-\textbf{FD} & \textbf{Поток} & \textbf{Назначение} \\
+\textbf{Номер} & \textbf{Имя} & \textbf{Назначение} \\
 \midrule
-0 & stdin  & вход: то, что программа читает \\
-1 & stdout & выход: результат работы программы \\
-2 & stderr & ошибки и диагностика \\
+0 & стандартный ввод (stdin) & Данные, которые команда читает. \\
+1 & стандартный вывод (stdout) & Обычный результат команды. \\
+2 & стандартный поток ошибок (stderr) & Предупреждения и сообщения об ошибках. \\
 \bottomrule
 \end{tabular}
 \end{center}
+Номера здесь нужны, чтобы понимать записи перенаправления, например
+\cmd{2>} для потока сообщений об ошибках.
 
-По умолчанию все три подключены к терминалу. Ключевой принцип
-Unix: программы пишут результат в \cmd{stdout}, а сообщения
-об ошибках --- в \cmd{stderr}. Разделение позволяет
-независимо перенаправлять данные и диагностику.
+\section{Перенаправление вывода в файл}
 
-\section{Перенаправление вывода}
-
+Создайте каталог для упражнений и перейдите в него:
 \begin{minted}[bgcolor=gray!6]{bash}
-ls > out.txt        # stdout в файл: создаёт или очищает
-ls >> out.txt       # stdout добавляется в файл
-ls 2> err.txt       # stderr в файл
-ls &> all.txt       # stdout и stderr в один файл (bash)
-ls 2>&1 > out.txt   # stderr туда, где сейчас stdout, потом stdout в файл
-ls > out.txt 2> err.txt    # явно разделить
-tee out.txt < big.txt       # показать на экране и в файле
+cd ~
+mkdir text-practice
+cd text-practice
 \end{minted}
+Создайте учебный файл:
+\begin{minted}[bgcolor=gray!6]{bash}
+printf 'green\nblue\nred\n' > colors.txt
+\end{minted}
+Знак \cmd{>} связывает стандартный вывод команды с файлом. Если файла
+ещё нет, он создаётся; если файл уже существует, его прежнее содержимое
+удаляется перед записью нового.
 
-Запомните два оператора: \cmd{>} --- заменить/создать файл,
-\cmd{>>} --- дописать.
+Посмотрите содержимое:
+\begin{minted}[bgcolor=gray!6]{bash}
+cat colors.txt
+\end{minted}
+\begin{minted}[bgcolor=gray!6]{text}
+green
+blue
+red
+\end{minted}
+Команда \cmd{cat} выводит содержимое файла. Добавьте строку в конец:
+\begin{minted}[bgcolor=gray!6]{bash}
+printf 'yellow\n' >> colors.txt
+cat colors.txt
+\end{minted}
+\begin{minted}[bgcolor=gray!6]{text}
+green
+blue
+red
+yellow
+\end{minted}
+Оператор \cmd{>>} добавляет вывод в конец существующего файла, сохраняя
+прежние строки.
 
 \begin{warnbox}
-\cmd{>} \textbf{обрезает} файл до нуля перед записью. Если
-файл уже содержал важные данные и вы хотели дописать,
+Оператор \cmd{>} очищает существующий файл до записи нового вывода.
+Если нужно сохранить прежнее содержимое и добавить новые данные,
 используйте \cmd{>>}.
 \end{warnbox}
 
-\section{Конвейеры (pipes)}
+\subsection{Отдельный поток сообщений об ошибках}
 
-Оператор \cmd{|} передаёт \cmd{stdout} одной команды в
-\cmd{stdin} другой. Это основной способ строить сложные
-преобразования из простых:
+Чтобы увидеть перенаправление второго потока, обратитесь к файлу,
+которого нет:
 \begin{minted}[bgcolor=gray!6]{bash}
-cat access.log | grep "GET" | wc -l
-df -h | grep " /$"
-ps aux | sort -k3 -nr | head
+cat missing.txt 2> errors.txt
+cat errors.txt
+\end{minted}
+Первая команда не выведет сообщение в терминал: оно записано в файл
+\fpath{errors.txt}. Пример сообщения:
+\begin{minted}[bgcolor=gray!6]{text}
+cat: missing.txt: No such file or directory
+\end{minted}
+Здесь \cmd{2>} перенаправляет только поток ошибок. Чтобы записать
+обычный вывод и сообщения об ошибках в разные файлы, укажите оба потока:
+\begin{minted}[bgcolor=gray!6]{bash}
+cat colors.txt missing.txt > result.txt 2> errors.txt
+\end{minted}
+Файл \fpath{result.txt} будет содержать строки из \fpath{colors.txt},
+а сообщение об отсутствующем файле появится в \fpath{errors.txt}.
+
+Можно направить оба потока в один файл. В Bash для этого есть запись
+\cmd{&>}; это сокращённая форма команды с объединением потоков:
+\begin{minted}[bgcolor=gray!6]{bash}
+cat colors.txt missing.txt &> all.txt
+\end{minted}
+Это сокращение относится к Bash. Более общая запись использует
+\cmd{2>&1}; порядок перенаправлений важен. Сначала направьте обычный
+вывод в файл, а затем поток ошибок туда же:
+\begin{minted}[bgcolor=gray!6]{bash}
+cat colors.txt missing.txt > all.txt 2>&1
+\end{minted}
+Сначала устанавливается связь stdout с \fpath{all.txt}, затем stderr
+направляется в то место, куда в этот момент уже направлен stdout.
+В записи \cmd{2>&1 > all.txt} порядок другой: поток ошибок остаётся
+направленным туда, куда прежде выводился stdout, а обычный вывод идёт
+в файл. Для начала достаточно пользоваться предыдущим вариантом.
+
+\subsection{Показать вывод и одновременно сохранить его}
+
+Команда \cmd{tee} принимает текст на вход, показывает его в терминале
+и записывает копию в файл. Оператор \cmd{<} направляет содержимое файла
+на стандартный ввод команды. Передайте так содержимое учебного файла:
+\begin{minted}[bgcolor=gray!6]{bash}
+tee colors-copy.txt < colors.txt
+\end{minted}
+Строки появятся в терминале и сохранятся в \fpath{colors-copy.txt}.
+Проверьте копию:
+\begin{minted}[bgcolor=gray!6]{bash}
+cat colors-copy.txt
 \end{minted}
 
-Правило: каждое звено конвейера делает \textbf{одну} операцию.
-Если решение требует трёх отдельных команд с временными
-файлами --- скорее всего, его можно выразить конвейером.
+\section{Передача вывода между командами}
 
-\section{Текстовые утилиты}
+Оператор \cmd{|} называется конвейером. Он передаёт обычный вывод одной
+команды на ввод следующей. Это позволяет выполнять обработку по шагам,
+не записывая промежуточный результат в отдельный файл.
+Например, отсортируем строки учебного файла:
+\begin{minted}[bgcolor=gray!6]{bash}
+cat colors.txt | sort
+\end{minted}
+\begin{minted}[bgcolor=gray!6]{text}
+blue
+green
+red
+yellow
+\end{minted}
+Здесь \cmd{cat} передаёт строки, а \cmd{sort} выводит их в алфавитном
+порядке. Для этой простой задачи \cmd{sort colors.txt} короче, однако
+пример показывает, как передаётся текст между командами.
+
+Можно передать результат ещё одной команде. \cmd{wc -l} считает число
+строк во входном тексте:
+\begin{minted}[bgcolor=gray!6]{bash}
+cat colors.txt | sort | wc -l
+\end{minted}
+\begin{minted}[bgcolor=gray!6]{text}
+4
+\end{minted}
+В цепочке каждая команда получает ввод от предыдущей. Сообщения об
+ошибках через конвейер не передаются: они по-прежнему выводятся отдельно.
+
+\section{Утилиты для обработки текста}
+
+В следующих разделах используются команды, которые читают строки из
+файла или стандартного ввода и выводят результат. Для начала рассмотрим
+несколько команд на уже созданном файле \fpath{colors.txt}.
 
 \begin{center}
-\begin{tabular}{lp{0.6\linewidth}}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.16\linewidth}p{0.79\linewidth}@{}}
 \toprule
-\textbf{Утилита} & \textbf{Назначение} \\
+\textbf{Команда} & \textbf{Назначение} \\
 \midrule
-\cmd{cat}   & вывести файл(ы) в stdout; склеить файлы \\
-\cmd{head}  & первые строки/байты (\flag{n} 5 --- 5 строк) \\
-\cmd{tail}  & последние строки; \flag{f} --- следить за обновлением \\
-\cmd{wc}    & подсчитать строки/слова/байты (\flag{l}, \flag{w}, \flag{c}) \\
-\cmd{sort}  & отсортировать строки (\flag{r} --- обратно, \flag{n} --- число, \flag{k} --- ключ) \\
-\cmd{uniq}  & убрать подряд идущие дубли (работает после sort) \\
-\cmd{cut}   & вырезать поле по разделителю (\flag{-d} '\textbackslash|' \flag{-f} 2) \\
-\cmd{grep}  & поиск по регулярному выражению \\
-\cmd{tr}    & побайтовая замена/удаление символов \\
-\cmd{less}  & постраничный просмотр больших файлов \\
+\cmd{cat} & Вывести содержимое файла. \\
+\cmd{head} & Вывести первые строки; например, \cmd{head -n 2 colors.txt} --- первые две строки. \\
+\cmd{tail} & Вывести последние строки; \cmd{tail -n 2 colors.txt} --- последние две. \\
+\cmd{wc} & Подсчитать строки (\cmd{-l}), слова (\cmd{-w}) или байты (\cmd{-c}). Байтом называют единицу размера данных; в простых текстовых примерах один символ английского алфавита занимает один байт. \\
+\cmd{sort} & Расположить строки в порядке сортировки. \\
+\cmd{uniq} & Убрать одинаковые строки, стоящие рядом. \\
+\cmd{grep} & Вывести строки, содержащие указанную последовательность текста. \\
+\cmd{less} & Просматривать содержимое файла по страницам. \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\cmd{grep} --- самая часто используемая. Основные флаги:
+Попробуйте команды:
 \begin{minted}[bgcolor=gray!6]{bash}
-grep ERROR log.txt         # строки, содержащие ERROR
-grep -i error log.txt      # без учёта регистра
-grep -c ERROR log.txt      # сколько таких строк
-grep -E "err|warn" log.txt # расширенные регулярные выражения
-grep -v DEBUG log.txt      # строки, НЕ содержащие DEBUG
-grep -n "user" config      # с номерами строк
+head -n 2 colors.txt
+tail -n 2 colors.txt
+wc -l colors.txt
 \end{minted}
 
-\section{Типовой сценарий анализа}
+\subsection{Поиск строк с grep}
 
-\begin{sloppypar}
-На практике лог-файл обычно лежит на вашей ВМ на сервере
-\fpath{pglab.nsu.ru}. Допустим, в \fpath{events.log} строки вида
-\cmd{timestamp|level|source|file|status}.
-\end{sloppypar}
-Частые методы использования \cmd{grep}:
+Команда \cmd{grep} ищет заданный текст в строках файла. Вначале
+рассмотрим буквальный поиск, без специальных шаблонов:
 \begin{minted}[bgcolor=gray!6]{bash}
-wc -l < events.log                       # общее число строк
-grep -c ERROR events.log                 # число ошибок
-cut -d'|' -f2 events.log | sort | uniq -c # количество каждого уровня
-cut -d'|' -f3 events.log | sort | uniq -c | sort -nr # по источникам
-grep ERROR events.log > errors.log        # выписать ошибки
+grep 'red' colors.txt
+\end{minted}
+\begin{minted}[bgcolor=gray!6]{text}
+red
+\end{minted}
+Флаг \cmd{-i} включает поиск без учёта регистра букв:
+\begin{minted}[bgcolor=gray!6]{bash}
+grep -i 'RED' colors.txt
+\end{minted}
+Результатом будет строка \cmd{red}. Флаг \cmd{-c} выводит число
+подходящих строк, а \cmd{-v} выбирает строки, в которых искомый текст
+не встречается:
+\begin{minted}[bgcolor=gray!6]{bash}
+grep -c 'e' colors.txt
+grep -v 'e' colors.txt
+\end{minted}
+\begin{minted}[bgcolor=gray!6]{text}
+3
+yellow
+\end{minted}
+По умолчанию \cmd{grep} ищет не обязательно отдельное слово, а заданную
+последовательность символов в строке. Например, поиск \cmd{red} также
+совпадёт с текстом \cmd{redwood}. Более сложные правила поиска
+называются регулярными выражениями и рассматриваются в отдельной главе.
+
+\subsection{Подсчёт повторяющихся строк}
+
+Команда \cmd{uniq} убирает только подряд идущие одинаковые строки.
+Подготовьте файл, в котором слова \cmd{red} и \cmd{blue} повторяются:
+\begin{minted}[bgcolor=gray!6]{bash}
+printf 'red\nblue\nred\nblue\nred\n' > repeated.txt
+\end{minted}
+Примените \cmd{uniq} без сортировки:
+\begin{minted}[bgcolor=gray!6]{bash}
+uniq repeated.txt
+\end{minted}
+Повторы остались, потому что одинаковые строки разделены другими.
+Команда \cmd{sort} группирует одинаковые строки рядом:
+\begin{minted}[bgcolor=gray!6]{bash}
+sort repeated.txt
+\end{minted}
+\begin{minted}[bgcolor=gray!6]{text}
+blue
+blue
+red
+red
+red
+\end{minted}
+Теперь передайте отсортированный текст команде \cmd{uniq} с флагом
+\cmd{-c}, который подсчитывает каждую группу одинаковых строк:
+\begin{minted}[bgcolor=gray!6]{bash}
+sort repeated.txt | uniq -c
+\end{minted}
+\begin{minted}[bgcolor=gray!6]{text}
+      2 blue
+      3 red
 \end{minted}
 
-Ключевой приём: \cmd{sort} перед \cmd{uniq} ---
-\cmd{uniq} убирает только \emph{соседние} дубли, поэтому
-сначала строки должны быть отсортированы.
+\subsection{Пример анализа журнала событий}
 
-\section{Постраничный просмотр: \cmd{less}}
-
-Для больших файлов \cmd{cat} неудобен: вывод проматывает
-терминал. \cmd{less} --- стандартный pager:
+\textbf{Журнал} --- файл, в который программа записывает сообщения о
+своей работе. Создадим небольшой учебный журнал, чтобы все команды
+примера можно было выполнить и сравнить с результатом. Первая команда
+создаёт файл, следующие добавляют по одной строке:
 \begin{minted}[bgcolor=gray!6]{bash}
-less big.log
-# внутри less:
-# /pattern  n  N  - поиск вперёд/назад
-# g  G            - начало / конец
-# Space / b       - страница вперёд / назад
-# q               - выход
+printf '10:00|INFO|web|index.html|200\n' > events.log
+printf '10:01|ERROR|db|users|500\n' >> events.log
+printf '10:02|INFO|web|about.html|200\n' >> events.log
+printf '10:03|ERROR|web|index.html|503\n' >> events.log
+\end{minted}
+В каждой строке поля разделены символом \cmd{|}: время, уровень
+сообщения, источник, имя файла или таблицы, код результата.
+Посчитайте число строк:
+\begin{minted}[bgcolor=gray!6]{bash}
+wc -l < events.log
+\end{minted}
+\begin{minted}[bgcolor=gray!6]{text}
+4
+\end{minted}
+Знак \cmd{<} передаёт содержимое файла на стандартный ввод команды.
+В отличие от \cmd{wc -l events.log}, здесь имя файла не включается
+в вывод.
+
+Найдите строки с ошибками:
+\begin{minted}[bgcolor=gray!6]{bash}
+grep 'ERROR' events.log
+\end{minted}
+\begin{minted}[bgcolor=gray!6]{text}
+10:01|ERROR|db|users|500
+10:03|ERROR|web|index.html|503
+\end{minted}
+Сохраните эти строки в отдельный файл и просмотрите его:
+\begin{minted}[bgcolor=gray!6]{bash}
+grep 'ERROR' events.log > errors.log
+cat errors.log
 \end{minted}
 
-\cmd{less} и \cmd{more} похожи, но \cmd{less} позволяет
-прокручивать назад и искать.
+Чтобы посчитать строки для каждого уровня, нужно сначала оставить второй
+столбец. Команда \cmd{cut} выбирает части строк. Флаг \cmd{-d} задаёт
+разделитель, а \cmd{-f} --- номер поля:
+\begin{minted}[bgcolor=gray!6]{bash}
+cut -d '|' -f 2 events.log
+\end{minted}
+\begin{minted}[bgcolor=gray!6]{text}
+INFO
+ERROR
+INFO
+ERROR
+\end{minted}
+Соедините выбор столбца, сортировку и подсчёт одинаковых строк:
+\begin{minted}[bgcolor=gray!6]{bash}
+cut -d '|' -f 2 events.log | sort | uniq -c
+\end{minted}
+\begin{minted}[bgcolor=gray!6]{text}
+      2 ERROR
+      2 INFO
+\end{minted}
+Для подсчёта по третьему столбцу измените номер поля на 3:
+\begin{minted}[bgcolor=gray!6]{bash}
+cut -d '|' -f 3 events.log | sort | uniq -c
+\end{minted}
+\begin{minted}[bgcolor=gray!6]{text}
+      1 db
+      3 web
+\end{minted}
+Именно сортировка перед \cmd{uniq} позволяет собрать одинаковые значения
+рядом, чтобы команда посчитала их как одну группу.
 
-\section{Типичные ошибки}
+\subsection{Постраничный просмотр: less}
+
+Для больших файлов вывод \cmd{cat} может занять много строк в терминале.
+Команда \cmd{less} открывает файл для постраничного просмотра:
+\begin{minted}[bgcolor=gray!6]{bash}
+less events.log
+\end{minted}
+Внутри программы можно нажимать клавиши:
 \begin{itemize}
-  \item Конвейер «ничего не возвращает», хотя отдельные
-    команды работают --- проверьте, не фильтрует ли
-    \cmd{grep} всё (нет совпадений);
-  \item \cmd{uniq} не убирает все дубли --- не отсортированы
-    строки перед \cmd{uniq};
-  \item \cmd{>} случайно перезаписал важный файл;
-  \item Забыли \cmd{2>} и диагностика ушла в терминал,
-    а не в файл;
-  \item \cmd{tail} без \flag{f} показывает конец один раз
-    и завершается; для наблюдения нужен \flag{f}.
+  \item \cmd{Space} --- следующая страница, \cmd{b} --- предыдущая;
+  \item \cmd{g} --- начало файла, \cmd{G} --- конец;
+  \item \cmd{/ERROR} --- поиск текста \cmd{ERROR}, \cmd{n} --- следующее совпадение;
+  \item \cmd{q} --- закрыть просмотр и вернуться к приглашению оболочки.
 \end{itemize}
+Для больших файлов это позволяет читать содержимое частями.
 
 \section{Связь с остальным курсом}
 
-Конвейеры --- это основа автоматизации: из них собираются
-скрипты оболочки (\nameref{ch:27-scripting-ide}),
-обрабатываются логи приложений, выводятся результаты
-тестов (\nameref{ch:15-testing-optimization}), логируются
-запуски контейнеров (\nameref{ch:19-docker-basics}).
+Команды обработки текста можно объединять в сценарии оболочки --- файлы
+с последовательностью команд, которую оболочка выполняет за пользователя.
+Сценарии рассматриваются в главе~\ref{ch:27-scripting-ide}.
+Такими командами также просматривают сообщения программ и результаты
+проверки программ, а позднее --- вывод программ, работающих в контейнерах
+Docker (глава~\ref{ch:19-docker-basics}).
 
 \section{Задачи для самопроверки}
+
+Выполните задания в каталоге \fpath{text-practice}, созданном в начале главы.
+Если вы выбрали другое имя каталога, используйте его.
 \begin{enumerate}
-  \item Объясните разницу между \cmd{>} и \cmd{>>}. Что
-    произойдёт, если вы случайно использовали первое?
-  \item Что такое \cmd{stderr} и зачем его разделять от
-    \cmd{stdout}?
-  \item Напишите конвейер, который считает количество
-    строк в файле, содержащих слово \fpath{error}
-    (без учёта регистра).
-  \item Почему \cmd{sort} обычно ставят перед \cmd{uniq}?
-  \item Как посмотреть последние 20 строк журнала и
-    продолжать наблюдать за новыми?
+  \item Объясните разницу между \cmd{>} и \cmd{>>}. В отдельном файле
+    проверьте, как каждый оператор влияет на прежнее содержимое.
+  \item Что выводит команда \cmd{cat missing.txt 2> errors.txt} в терминале,
+    а что записывает в файл? Выполните её и проверьте результат.
+  \item С помощью \cmd{grep -i} найдите строки файла \fpath{events.log},
+    содержащие текст \cmd{error}. Запишите результат в новый файл.
+  \item Посчитайте число строк файла \fpath{events.log}, содержащих
+    \cmd{ERROR}. Подсказка: используйте \cmd{grep} и \cmd{wc -l}.
+  \item Почему перед \cmd{uniq -c} в примере стоит \cmd{sort}?
+    Проверьте подсчёт на файле \fpath{repeated.txt}.
+  \item Выведите последние две строки файла \fpath{events.log} командой
+    \cmd{tail -n 2}. Откройте файл командой \cmd{less} и найдите \cmd{ERROR}.
 \end{enumerate}
